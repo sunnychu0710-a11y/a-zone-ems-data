@@ -51,8 +51,11 @@ def num(s):
 
 
 def load_settings(p):
-    s = read_csv(p)
-    return {r['項目'].strip(): r['數值'].strip() for _, r in s.iterrows() if r['項目'].strip()}
+    # 依欄位位置讀（分類,項目,數值,...）：「說明」欄可能含未加引號的逗號，用 pandas 會整表錯位
+    import csv
+    with open(p, encoding='utf-8-sig', newline='') as fh:
+        rows = list(csv.reader(fh))[1:]
+    return {r[1].strip(): r[2].strip() for r in rows if len(r) >= 3 and r[1].strip()}
 
 
 def load_days(load_p, pv_p, hist_p, SET):
