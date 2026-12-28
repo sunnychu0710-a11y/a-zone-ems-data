@@ -3,7 +3,7 @@ const N=96,DT=0.25,T=[...Array(N)].map((_,k)=>k/4);
 const RD=window.__RD;
 const SET=RD.set||{};const sv=k=>{const v=parseFloat(SET[k]);return isFinite(v)&&v>0?v:null};const sp=(k,d)=>{const v=parseFloat(SET[k]);return isFinite(v)&&v>=0?v:d};
 const CFG={contract:sv('契約容量kW')||RD.contract||2560,pmax:sp('儲能功率kW',250),cap:sv('儲能容量kWh')||680,eta:sp('儲能單程效率%',95)/100,emin:sp('SOC下限%',10)/100,emax:sp('SOC上限%',90)/100,eend:sp('日末目標SOC%',50)/100,
- pv1:sp('PV1容量kWp',351.54),pv2:sp('PV2容量kWp',119),monthPeak:RD.monthPeak,chNight:sp('離峰充電功率上限kW',150),dprice:sp('經常契約基本電費元每kW',236.2),
+ pv1:sp('PV1容量kWp',351.54),pv2:sp('PV2容量kWp',119),monthPeak:RD.monthPeak,monthPeak0:RD.monthPeak0??Math.max(RD.monthPeak||0,...(RD.hist||[]).filter(h=>h[0].slice(0,7)===RD.date.slice(0,7)).map(h=>h[3])),chNight:sp('離峰充電功率上限kW',150),dprice:sp('經常契約基本電費元每kW',236.2),
  ov1:sp('超約10%以內倍數',2),ov2:sp('超約超過10%倍數',3),s2soc:sp('規則式S2離峰充電目標SOC%',70)/100,guard:sp('規則式S2超約防護裕度kW',20),decay:sp('日內更新衰減係數',0.85),
  bmul:sp('基線倍數',1.08),alarm:sp('超約告警門檻%',95)/100,ovBand:sp('超約分界比例%',10)/100,hRe:sp('晚間回充開始時',22),e0:sp('日初SOC%',NaN)/100,date:RD.date,
  riskH:sp('超約風險預測視窗小時',2),riskMid:sp('風險等級中門檻%',10)/100,riskHigh:sp('風險等級高門檻%',30)/100,piCov:sp('預測區間涵蓋率%',80)/100,nearKW:sp('決策說明_接近契約裕度kW',80),histPrice:sp('歷史頁平均電價元每度',3.55),retain:sp('資料保存預設月數',6),
@@ -111,7 +111,7 @@ function settle(name,pfun,opt={}){ // 閉環結算（以實際值）
   const r=res;r.peak=Math.max(...r.pcc);r.energy=sum(r.pcc)*DT;
   r.ecost=sum(r.pcc.map((v,k)=>v*DT*PRICE(T[k])));r.basic=CFG.contract*CFG.dprice/CFG.ndays;r.cost=r.ecost+r.basic;
   r.over=r.pcc.filter(v=>v>CFG.contract).length;r.overKW=Math.max(0,r.peak-CFG.contract);
-  const ovf=pk=>{const x=Math.max(0,pk-CFG.contract);return Math.min(x,CFG.contract*CFG.ovBand)*CFG.dprice*CFG.ov1+Math.max(0,x-CFG.contract*CFG.ovBand)*CFG.dprice*CFG.ov2};const mp0=CFG.monthPeak||0;r.surcharge=ovf(Math.max(r.peak,mp0))-ovf(mp0);r.degr=sum(r.p.map(v=>Math.max(0,v)*DT))*CFG.cdeg; /* 超約附加費＝本日使「當月」最高需量增加而多出的部分（月結）*/ r.cycles=sum(r.p.map(v=>Math.abs(v)*DT))/2/C;r.pvSelf=opt.noPV?null:100;
+  const ovf=pk=>{const x=Math.max(0,pk-CFG.contract);return Math.min(x,CFG.contract*CFG.ovBand)*CFG.dprice*CFG.ov1+Math.max(0,x-CFG.contract*CFG.ovBand)*CFG.dprice*CFG.ov2};const mp0=(opt.noPV?CFG.monthPeak0:CFG.monthPeak)||0; /* S0 沒有光電：當月最高需量用總表原值，不扣光電 */ r.surcharge=ovf(Math.max(r.peak,mp0))-ovf(mp0);r.degr=sum(r.p.map(v=>Math.max(0,v)*DT))*CFG.cdeg; /* 超約附加費＝本日使「當月」最高需量增加而多出的部分（月結）*/ r.cycles=sum(r.p.map(v=>Math.abs(v)*DT))/2/C;r.pvSelf=opt.noPV?null:100;
   return r}
 const DA={};DA.netF=LOAD.fc.map((v,k)=>v-PV.fc[k]);
 const LPOK=!!(window.__HS&&window.__HS.solve);CFG.solver=LPOK?'LP（HiGHS）':'啟發式';
